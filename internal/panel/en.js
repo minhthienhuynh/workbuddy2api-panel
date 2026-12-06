@@ -810,7 +810,6 @@
     "新增国区Account后自动Execute；也可以在上面扫描待办并Execute。": "Auto executes after adding CN account; can also scan todos above.",
     "fetch models: global: 上游未BackAvailable模型": "fetch models: global: Upstream returned no available models",
     "由启动环境管理：listen": "Managed by environment: listen",
-    "运行": "Uptime ",
     "跨Account合计 · 按到期日": "Cross-account summary by expiry date",
     "Account数": "Accounts",
     "个Account有未到期批次": " accounts have unexpired batches",
@@ -2097,9 +2096,30 @@
     '积分配额不能为负': 'Credit quota cannot be negative',
     '模型名不能含空白字符': 'Model name cannot contain whitespace',
 
+    // ── v2026.12.6 upstream (0d64191 logs merge / 3bf66f0 domain credits / c5d2f3b model test) ──
+    '实时节点可用度': 'Live node availability',
+    '个账号': 'accounts',
+    '冷却': 'Cooling',
+    '7日内到期 0': 'Expiring in 7d: 0',
+    '暂无账号': 'No accounts yet',
+    '实时运行': 'Live runtime',
+    '会话与续写救援': 'Session & continuation rescue',
+    '当前绑定会话': 'Currently bound session',
+    '补发续写次数': 'Continuation re-sends',
+    '请求事件': 'Request events',
+    '调用来源 IP 取 X-Forwarded-For 首段；点击行可查看请求上下文（需在配置开启）。': 'Source IP is the first X-Forwarded-For segment; click a row to view the request context (enable it in Settings).',
+    '搜索请求事件': 'Search request events',
+
+    '用指定账号发一条最小对话：只看这一次能不能通，不动选号/冷却/权重': 'Send one minimal chat with the chosen account: checks only whether this call works; account selection, cooling and weights stay untouched',
+    '上游目录不报倍率；本网关还没有出图记录，实扣未知': 'Upstream catalog reports no multiplier; this gateway has no image-generation record yet, actual charge unknown',
+    '未观测': 'Not observed',
   };
 
   const REGEX_RULES = [
+    // ── v2026.12.6 upstream ──
+    [/^测$/, 'Test'],
+    [/^7日内到期\s*([\d,]+)$/, 'Expiring in 7d: $1'],
+    [/^(\d+)\s*个账号$/, '$1 accounts'],
     // ── Model Rate-Limit Map (modellimits) — v2026.11.29 ──
     [/^(\d+)\s*个模型$/, "$1 models"],
     [/^(\d+)\s*\/\s*(\d+)\s*个模型$/, "$1 / $2 models"],

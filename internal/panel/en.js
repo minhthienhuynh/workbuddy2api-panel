@@ -2096,6 +2096,9 @@
     '积分配额不能为负': 'Credit quota cannot be negative',
     '模型名不能含空白字符': 'Model name cannot contain whitespace',
 
+    '概览与资源': 'Overview & Resources',
+    '模型与路由': 'Models & Routing',
+    '监控与配置': 'Monitoring & Settings',
     // ── v2026.12.6 upstream (0d64191 logs merge / 3bf66f0 domain credits / c5d2f3b model test) ──
     '实时节点可用度': 'Live node availability',
     '个账号': 'accounts',

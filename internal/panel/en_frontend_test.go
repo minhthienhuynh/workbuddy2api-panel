@@ -1997,7 +1997,12 @@ const testCases = [
   "WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=2 paused=0 disabled=0 in_flight_full=0 reserve=0 floor=0 tried=0} —— 本请求回 429 no_healthy_account（可选账号全被 model_rules 拒绝，不是池子故障）",
   "WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=0 paused=0 disabled=0 in_flight_full=2 reserve=0 floor=0 tried=0} —— 本请求回 503 all_in_flight（全池在途占满，账号本身没有故障）",
   "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
-  "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true 本轮无工具调用，正常收尾)"
+  "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true 本轮无工具调用，正常收尾)",
+  // error-summary samples are truncated at a fixed budget — cut point varies with the prefix
+  "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，",
+  "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
+  "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）",
+  "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；"
 ];
 const reChinese = /[\u4e00-\u9fa5]/;
 for (const s of testCases) {
@@ -2062,7 +2067,9 @@ const exact = [
   ["WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
    "WARN: [server] cache miss: model=hy4flash-free large-prefix miss this time (prompt=535215 miss=535215, hits were observed before); upstream recomputes the prefix cache, cost rises noticeably"],
   ["INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true 本轮无工具调用，正常收尾)",
-   "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true — no tool call this round, ended normally)"]
+   "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true — no tool call this round, ended normally)"],
+  ["WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
+   "WARN: [server] cache miss: model=hy4flash-free large-prefix miss this time (prompt=535215 miss=535215, hits were observed before); upstream recomputes the prefix cache, cost rises noticeably"]
 ];
 for (const [zh, want] of exact) {
   const got = trEngine.translateText(zh);

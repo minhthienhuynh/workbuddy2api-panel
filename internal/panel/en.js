@@ -2194,6 +2194,10 @@
     "账号配额不能为负": "Account quota cannot be negative",
     "域、模型、uid 都不能为空": "realm, model and uid are all required",
     "模型限流映射未启用": "Model rate-limit mapping not enabled",
+    "本次大前缀未命中": "large-prefix miss this time",
+    "此前观测到过命中": "hits were observed before",
+    "上游前缀缓存重算": "upstream recomputes the prefix cache",
+    "费用会显著升高": "cost rises noticeably",
   };
 
   const REGEX_RULES = [

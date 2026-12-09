@@ -1981,7 +1981,23 @@ const testCases = [
   "23:41:10 panel: 手动解除风控连坐暂停 [cn 30s]",
   "panel: 手动解除风控连坐暂停 [cn 30s]",
   "23:41:10 WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片",
-  "WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片"
+  "WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片",
+  "INFO: [window] fa351ba0 的 deepseek-v4.1-flash 已开始新一轮计时（探针成功，清冷却=true）",
+  "INFO: [window] fa351ba0 的 deepseek-v4.1-flash 不探针（窗口未到期），等真实请求开窗",
+  "INFO: [window] fa351ba0 的 deepseek-v4.1-flash 仍在限流，下一轮重置 2026-12-09 10:00:00",
+  "INFO: [window] fa351ba0 的 deepseek-v4.1-flash 尚未重置（2026-12-09 10:00:00），30s 后重试 (2/5)",
+  "WARN: [window] fa351ba0 的 deepseek-v4.1-flash 连续 6 次未重置，放弃（下一次真实 429 会重新登记）",
+  "WARN: [window] fa351ba0 的 deepseek-v4.1-flash 探针失败（timeout），不再重试，等真实请求开窗",
+  "INFO: [quotascan] fa351ba0 的 hy4flash-free 额度已满，重置 2026-12-09 11:00:00（已登记窗口）",
+  "INFO: [quotascan] fa351ba0 的 hy4flash-free 仍在限流（无重置时刻）",
+  "WARN: streak-bonus t80194942@gmail.com(fa351ba0): 礼包状态查询失败: Post \"https://x/y\": dial tcp 0.0.0.1:443: i/o timeout",
+  "WARN: streak-bonus t80194942@gmail.com(fa351ba0): 礼包领取失败（可领 500c，截止 2026-12-31T00:00:00Z）: 500 error",
+  "streak-bonus t80194942@gmail.com(fa351ba0): 🎊 新手礼包 +1000c（截止 2026-12-31T00:00:00Z）",
+  "WARN: [pool] no selectable account realm=\"global\" model=\"deepseek-v4.1-flash\" no_pick{total=1 healthy=0 cooling=0 rules_blocked=0 paused=0 disabled=0 in_flight_full=0 reserve=0 floor=0 tried=1} —— 本请求回 429 rate_limit_exceeded",
+  "WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=2 paused=0 disabled=0 in_flight_full=0 reserve=0 floor=0 tried=0} —— 本请求回 429 no_healthy_account（可选账号全被 model_rules 拒绝，不是池子故障）",
+  "WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=0 paused=0 disabled=0 in_flight_full=2 reserve=0 floor=0 tried=0} —— 本请求回 503 all_in_flight（全池在途占满，账号本身没有故障）",
+  "WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
+  "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true 本轮无工具调用，正常收尾)"
 ];
 const reChinese = /[\u4e00-\u9fa5]/;
 for (const s of testCases) {
@@ -2030,7 +2046,23 @@ const exact = [
   ["23:41:10 panel: 手动解除风控连坐暂停 [cn 30s]",
    "23:41:10 panel: manually released the risk-control chain pause [cn 30s]"],
   ["23:41:10 WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片",
-   "23:41:10 WARN: [server] stream acct=u1 model=gpt-5: trimmed 3 DSML close-tag fragments without an open tag"]
+   "23:41:10 WARN: [server] stream acct=u1 model=gpt-5: trimmed 3 DSML close-tag fragments without an open tag"],
+  ["10:00:52 INFO: [window] fa351ba0 的 deepseek-v4.1-flash 已开始新一轮计时（探针成功，清冷却=true）",
+   "10:00:52 INFO: [window] fa351ba0's deepseek-v4.1-flash started a new timing round (probe ok, cooling cleared=true)"],
+  ["INFO: [window] fa351ba0 的 deepseek-v4.1-flash 仍在限流，下一轮重置 2026-12-09 10:00:00",
+   "INFO: [window] fa351ba0's deepseek-v4.1-flash still rate-limited, next reset 2026-12-09 10:00:00"],
+  ["INFO: [quotascan] fa351ba0 的 hy4flash-free 仍在限流（无重置时刻）",
+   "INFO: [quotascan] fa351ba0's hy4flash-free still rate-limited (no reset time)"],
+  ["WARN: streak-bonus t80194942@gmail.com(fa351ba0): 礼包状态查询失败: dial tcp 0.0.0.1:443: i/o timeout",
+   "WARN: streak-bonus t80194942@gmail.com(fa351ba0): gift-pack status check failed: dial tcp 0.0.0.1:443: i/o timeout"],
+  ["streak-bonus t80194942@gmail.com(fa351ba0): 🎊 新手礼包 +1000c（截止 2026-12-31T00:00:00Z）",
+   "streak-bonus t80194942@gmail.com(fa351ba0): 🎊 newbie gift pack +1000c (until 2026-12-31T00:00:00Z)"],
+  ["WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=0 paused=0 disabled=0 in_flight_full=2 reserve=0 floor=0 tried=0} —— 本请求回 503 all_in_flight（全池在途占满，账号本身没有故障）",
+   "WARN: [pool] no selectable account realm=\"cn\" model=\"glm-5.3\" no_pick{total=2 healthy=0 cooling=0 rules_blocked=0 paused=0 disabled=0 in_flight_full=2 reserve=0 floor=0 tried=0} — this request got 503 all_in_flight (the whole pool is busy in flight, the accounts themselves are fine)"],
+  ["WARN: [server] cache miss: model=hy4flash-free 本次大前缀未命中（prompt=535215 miss=535215，此前观测到过命中）；上游前缀缓存重算，费用会显著升高",
+   "WARN: [server] cache miss: model=hy4flash-free large-prefix miss this time (prompt=535215 miss=535215, hits were observed before); upstream recomputes the prefix cache, cost rises noticeably"],
+  ["INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true 本轮无工具调用，正常收尾)",
+   "INFO: [server] stream acct=t80194942@gmail.com(fa351ba0) model=hy4flash-free: finish_reason=stop with zero tool_calls despite 13 declared tool(s) (tok=92 think=88 hasTok=true hasThink=true — no tool call this round, ended normally)"]
 ];
 for (const [zh, want] of exact) {
   const got = trEngine.translateText(zh);

@@ -1837,3 +1837,222 @@ console.log("PREVIEW_REASONS_OK");
 		t.Fatalf("en.js preview-reasons test failed:\n%s", out)
 	}
 }
+
+func TestEnJSUpstream20261207(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available; skipping Node test")
+	}
+	script := `
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync('en.js', 'utf8');
+const sandbox = {
+  window: {},
+  document: {
+    documentElement: { lang: 'zh-CN' },
+    title: 'WorkBuddy2API',
+    body: { childNodes: [] },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  }
+};
+vm.createContext(sandbox);
+vm.runInContext(src, sandbox);
+
+const trEngine = sandbox.window.__WB_EN__;
+if (!trEngine) throw new Error('window.__WB_EN__ is not defined');
+
+// v2026.12.7 upstream: remarks / auth-state filter / rate-limit events / quota scan.
+// Strings composed exactly as app.js concatenates them at runtime (ASCII names so
+// the leak-class assertion can require zero Chinese).
+const testCases = [
+  "已添加 ac1（API Key 账号），账号已载入池中",
+  "已添加 ac1（国际版） · 积分 100/200，账号已载入池中",
+  "已添加 ac1 · 积分 100，账号已载入池中",
+  "已添加 ac1，账号已载入池中",
+  "将清空服务端 5 个账号的备注：ac1、u2。确认？",
+  "将清空服务端 7 个账号的备注：ac1、u2、u3、u4、u5 等。确认？",
+  "已清空 5 个账号的备注",
+  "已清空 5 个，失败 1 个（ac1：401）",
+  "本机备注已上传 3 条，失败 1 条（ac1：500）",
+  "本机备注已全部上传到服务端（3 条）",
+  "把 3 条本机旧备注上传到服务端",
+  "已更新 5 项，失败 1 项（ac1：401）",
+  "已写入单号例外：uid-123 = 1.2M",
+  "应用建议配额失败：401 Unauthorized",
+  "解除失败：500",
+  "已解除：国内版（原剩余 500）、国际版（原剩余 300）",
+  "当前没有域处于暂停",
+  "当前没有备注可清空",
+  "当前视图没有可导出的账号",
+  "没有改动",
+  "本机旧备注",
+  "备注（留空即清除）",
+  "分组（留空即未分组）",
+  "给这个账号起个备注（存服务端，跨浏览器保留）",
+  "按触发时已用的 95% 生成单号例外",
+  "暂无账号：先在「账号池」加载一次账号列表。",
+  "池",
+  "最近 12 条",
+  "应用 1.2M",
+  "把 uid-x 在 global:hy4flash-free 上的单号配额设为 1.2M？",
+  "立即解除暂停",
+  "风控连坐暂停",
+  "全部状态",
+  "待重登",
+  "上游封禁",
+  "续期失效",
+  "疑似登录失效",
+  "其它禁用",
+  "已禁用",
+  "当前筛选下没有该鉴权状态的账号",
+  "换个状态或点「全部状态」看看",
+  "按鉴权状态筛选",
+  "上游 429",
+  "上游 6004",
+  "本地拦截",
+  "本地配额",
+  "池级积分",
+  "疑似登录失效 · 待重登",
+  "还没有限流事件",
+  "真实上游 6004 / 429 或本地 429 触发后会记录在这里",
+  "上游 3 · 本地 2",
+  "当前账号池内均为国际版账号（共 5 个）",
+  "当前账号池内均为国内版账号（共 3 个）",
+  "扫描周期（分钟）",
+  "每轮最多扫几条",
+  "连续失败几次推周期",
+  "连续失败达此次数后不再短退避，直接等下一周期",
+  "逗号分隔。留空时只扫每个账号近期真实用过、且未过期的模型；改动需重启",
+  "建议配额",
+  "导出状态清单",
+  "开关与模型白名单改完要重启进程",
+  "改动后重启生效",
+  "用量报表归并模型别名",
+  "真计费请求",
+  "最近限流事件",
+  "触发时 token",
+  "触发时积分",
+  "合法 30~10080；默认 360（6 小时），比额度重置更密没有收益",
+  "开启后用量页与模型窗口额度按上面的「模型映射」把客户端名并到真实模型，同一个上游模型不再因为调用名不同分成多行；只改报表口径，不动路由，保存即热生效。",
+  "开关、周期与每轮条数在「配置」页的「",
+  "」块里改。",
+  "按周期为每条「账号 × 模型」配额线发一个最小请求，撞到额度上限就把该模型记为冷却，",
+  "不必等真实请求撞 429 才发现。这是",
+  "真实上游 6004 / 429 与本地 429 的触发快照；token/积分是触发时窗口累计（上游=单号，本地=池），不是本次失败请求的消耗",
+  "串行 + 间隔发送，别和真实请求抢上游",
+  "备注与分组都存服务端（state.json），换浏览器 / 清缓存都保留；账号池与用量页会同时显示「备注 + 原昵称」。留空即清除该账号的备注或分组。",
+  "分组用于账号池按组筛选与组内批量操作。两者都不参与选号 / 计费 / 鉴权；只提交改动过的行。",
+  "旧版本机备注（localStorage: wb2api.remarks.v1）如有残留，可在下方逐条上传到服务端。",
+  "导出当前筛选视图的账号状态清单（CSV，不含任何 token；派活/对账/发群里用）",
+  "批量编辑账号备注与分组（都存服务端 state.json，跨浏览器保留）",
+  "清空服务端全部账号的备注（不含分组），会先列出受影响账号",
+  "留空 = 用每个账号近期实测过的模型",
+  "只在黑名单下生效：账号积分**低于**这个值时才禁用这些模型（低分的号别跑贵模型）。留空或 0 = 不看积分",
+  "积分线（0 = 不限）",
+  "登出",
+  "11140 连坐暂停期间本域的 chat 请求直接 503；确认这一波已经过去再点此恢复派发。连坐计数与退避倍数会一并归零（下次触发重新从 30 秒起）。",
+  "会以明文写进归档文件（保留 7 天），仅在排查「上游为什么拒这条请求」时临时打开。",
+  "关闭则归档与面板都不再出现来源信息。改动即时生效，无需重启。",
+  "开启后，「运行日志」页的请求记录会显示每次调用来自哪个 IP、用什么客户端；",
+  "该敏感字段不在本页面表单里，保存面板配置后热生效。只有自动签发不可用或已关闭、且没有手工凭证时，",
+  "重启后自动回填最近日志，页面右上「导出 ZIP」可按今日 / 3 天 / 7 天打包下载。",
+  "兜底）覆盖自动签发；",
+  "才会回 503",
+  "每轮条数与周期改完立即生效；",
+  "（面板会提示）。",
+  "，缺省开、保留 7 天、上限 50 MiB）：",
+  "（日粒度）",
+  "·停用",
+  "配置规则 ·",
+  "· 积分",
+  "原剩余",
+  "账号配额不能为负",
+  "域、模型、uid 都不能为空",
+  "模型限流映射未启用",
+  // server-generated log lines, both bare and with the HH:MM:SS prefix
+  "23:41:10 模型限流映射：保存限流事件账本失败: disk full",
+  "模型限流映射：保存限流事件账本失败: disk full",
+  "保存限流事件账本: disk full",
+  "解析限流事件账本: bad json",
+  "23:41:10 模型限流映射：pool credit cap",
+  "23:41:10 panel: 手动解除风控连坐暂停 [cn 30s]",
+  "panel: 手动解除风控连坐暂停 [cn 30s]",
+  "23:41:10 WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片",
+  "WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片"
+];
+const reChinese = /[\u4e00-\u9fa5]/;
+for (const s of testCases) {
+  const tr = trEngine.translateText(s);
+  if (reChinese.test(tr)) {
+    throw new Error('Untranslated Chinese in: "' + s + '" => "' + tr + '"');
+  }
+}
+
+const exact = [
+  ["已导出 12 个账号的状态（不含 token）", "Exported status of 12 accounts (no token)"],
+  ["本机备注已全部上传到服务端（3 条）", "All local remarks uploaded to the server (3)"],
+  ["把 3 条本机旧备注上传到服务端", "Upload 3 local legacy remarks to the server"],
+  ["已清空 5 个账号的备注", "Cleared remarks of 5 accounts"],
+  ["已更新 5 项，失败 1 项（ac1：401）", "Updated 5, failed 1 (ac1: 401)"],
+  ["已写入单号例外：uid-123 = 1.2M", "Per-account exception written: uid-123 = 1.2M"],
+  ["已解除：国内版（原剩余 500）", "Released: CN Realm (had 500 left)"],
+  ["当前账号池内均为国际版账号（共 5 个）", "Currently only Global accounts in pool (total 5)"],
+  ["上游 3 · 本地 2", "Upstream 3 · Local 2"],
+  ["最近 12 条", "Latest 12"],
+  ["应用 1.2M", "Apply 1.2M"],
+  ["池", "Pool"],
+  ["待重登", "Re-login needed"],
+  ["续期失效", "Renewal expired"],
+  ["疑似登录失效 · 待重登", "Suspected session dead · re-login needed"],
+  ["本地拦截", "Local hold"],
+  ["本地配额", "Local quota"],
+  ["池级积分", "Pool credits"],
+  ["还没有限流事件", "No rate-limit events yet"],
+  ["最近限流事件", "Recent rate-limit events"],
+  ["触发时 token", "Tokens at trigger"],
+  ["触发时积分", "Credits at trigger"],
+  ["建议配额", "Suggested quota"],
+  ["导出状态清单", "Export status list"],
+  ["真计费请求", "Real billed request"],
+  ["立即解除暂停", "Release pause now"],
+  ["风控连坐暂停", "Risk-control chain pause"],
+  ["扫描周期（分钟）", "Scan interval (minutes)"],
+  ["登出", "Log out"],
+  ["积分线（0 = 不限）", "Credit line (0 = unlimited)"],
+  ["按鉴权状态筛选", "Filter by auth state"],
+  ["全部状态", "All states"],
+  ["其它禁用", "Other disabled"],
+  ["23:41:10 模型限流映射：保存限流事件账本失败: disk full",
+   "23:41:10 Model rate-limit map: failed to save the rate-limit event ledger: disk full"],
+  ["23:41:10 panel: 手动解除风控连坐暂停 [cn 30s]",
+   "23:41:10 panel: manually released the risk-control chain pause [cn 30s]"],
+  ["23:41:10 WARN: [server] stream acct=u1 model=gpt-5: 剪掉 3 行无开标签的 DSML 闭标签残片",
+   "23:41:10 WARN: [server] stream acct=u1 model=gpt-5: trimmed 3 DSML close-tag fragments without an open tag"]
+];
+for (const [zh, want] of exact) {
+  const got = trEngine.translateText(zh);
+  if (got !== want) {
+    throw new Error('translateText("' + zh + '") = "' + got + '", want "' + want + '"');
+  }
+}
+
+console.log("UPSTREAM_20261207_OK");
+`
+	tmp, err := os.CreateTemp("", "en_upstream20261207_test_*.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(script); err != nil {
+		t.Fatal(err)
+	}
+	_ = tmp.Close()
+
+	out, err := exec.Command(node, tmp.Name()).CombinedOutput()
+	if err != nil {
+		t.Fatalf("en.js upstream-20261207 test failed:\n%s", out)
+	}
+}

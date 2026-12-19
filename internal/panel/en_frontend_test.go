@@ -2651,3 +2651,140 @@ console.log("UPSTREAM_20261217_OK");
 		t.Fatalf("en.js upstream-20261217 test failed:\n%s", out)
 	}
 }
+
+func TestEnJSUpstream20261219(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available; skipping Node test")
+	}
+	script := `
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync('en.js', 'utf8');
+const sandbox = {
+  window: {},
+  document: {
+    documentElement: { lang: 'zh-CN' },
+    title: 'WorkBuddy2API',
+    body: { childNodes: [] },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  }
+};
+vm.createContext(sandbox);
+vm.runInContext(src, sandbox);
+
+const trEngine = sandbox.window.__WB_EN__;
+if (!trEngine) throw new Error('window.__WB_EN__ is not defined');
+const reChinese = /[\u4e00-\u9fa5]/;
+
+const testCases = [
+  "展开侧栏",
+  "收起侧栏",
+  "单位：英文",
+  "单位：中文",
+  "用量单位已切换为中文数量级（万/亿/万亿）",
+  "用量单位已切换为英文缩写（k/m/b）",
+  "点击切换单位（英文 / 中文数量级）",
+  "在途 3（未设上限）",
+  "在途 3 / 上限 10",
+  "在途 10 / 上限 10 —— 已触顶，该账号此刻不参与选号（等有请求完成后自动恢复）",
+  "prompt（输入）",
+  "completion（输出）",
+  "prompt 输入",
+  "completion 输出",
+  "prompt（输入）62.5% · completion（输出）37.5%",
+  "2026-12-19 10:00  1.25M prompt（输入）/ 500K completion（输出）/ 42 次",
+  "12 个样本点 · 峰值 88.5 tok/s @ 10:00 · 均值 42.1 tok/s",
+  "暂无用量数据。",
+  "暂无速率样本（只有流式且能测到首帧→末帧的请求才计入）。",
+  "吐字速率 时序",
+  "吐字速率 (tok/s)",
+  "自动",
+  "关",
+  "仅挂载",
+  "执行",
+  "自动档在每轮账号快照刷新后按到期同步规则；切换本身不立即执行",
+  "关 = 不自动；仅挂载 = 只给无到期号挂满规则；执行 = 双向同步",
+  "立即同步一次：N 日内有到期的号去勾规则、无到期的号挂满全部规则",
+  "N 个自然日（含今天）内到期的积分子集",
+  "少一天",
+  "多一天",
+  "0 日到期",
+  "7 日到期",
+  "5 个账号 7 日内有到期 · 合计 320",
+  "未来 7 天内无到期积分",
+  "已去勾 2 个、打勾 5 个",
+  "已去勾 2 个、打勾 5 个（失败 1 个：a1b2c3d4 err…）",
+  "无需执行",
+  "空 = 不显式设置。支持 http / https / socks5。留空保存即清掉。",
+  "只代理资产下载；版本元数据与 sha256 校验仍直连 GitHub。留空保存即清掉。",
+  "今日到期积分优先清仓（硬路由）",
+  "开启后若存在今日到期积分，所有请求优先打到今日到期批次最早的账号，该账号今日桶扣完后自动切下一个今日到期账号（单号在途满则溢出到下一个），今日全部烧完自动恢复普通路由。期间绕过会话粘性并忽略保留积分/积分保底（允许烧穿），禁用/暂停/冷却/模型规则/在途上限/当日积分预算仍生效；保存即热生效。",
+  "GitHub 仓库",
+  "model_limits 无匹配的额度池行",
+  "WARN: [server] /v1/models: CN 模型目录拉取失败（5m0s 内不再重试，先沿用上次成功快照）: dial timeout",
+  "retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次"
+];
+
+for (const s of testCases) {
+  const tr = trEngine.translateText(s);
+  if (reChinese.test(tr)) {
+    throw new Error('Untranslated Chinese in: "' + s + '" => "' + tr + '"');
+  }
+}
+
+const exact = [
+  ["展开侧栏", "Expand sidebar"],
+    ["收起侧栏", "Collapse sidebar"],
+    ["单位：英文", "Unit: English"],
+    ["用量单位已切换为英文缩写（k/m/b）", "Usage unit switched to English abbreviations (k/m/b)"],
+    ["用量单位已切换为中文数量级（万/亿/万亿）", "Usage unit switched to Chinese magnitudes (wan/yi/wanyi)"],
+    ["点击切换单位（英文 / 中文数量级）", "Click to switch unit (English / Chinese magnitudes)"],
+    ["在途 3（未设上限）", "In flight 3 (no cap set)"],
+    ["在途 3 / 上限 10", "In flight 3 / cap 10"],
+    ["在途 10 / 上限 10 —— 已触顶，该账号此刻不参与选号（等有请求完成后自动恢复）", "In flight 10 / cap 10 — at cap; this account is out of selection right now (auto-resumes when a request completes)"],
+    ["prompt（输入）", "prompt (input)"],
+    ["completion（输出）", "completion (output)"],
+    ["prompt 输入", "prompt input"],
+    ["12 个样本点 · 峰值 88.5 tok/s @ 10:00 · 均值 42.1 tok/s", "12 sample points · peak 88.5 tok/s @ 10:00 · avg 42.1 tok/s"],
+    ["暂无用量数据。", "No usage data yet."],
+    ["吐字速率 时序", "Output Rate Over Time"],
+    ["7 日到期", "expires in 7d"],
+    ["5 个账号 7 日内有到期 · 合计 320", "5 accounts · 7d to expiry · total 320"],
+    ["未来 7 天内无到期积分", "No credits expiring in the next 7 days"],
+    ["已去勾 2 个、打勾 5 个", "Unchecked 2, checked 5"],
+    ["已去勾 2 个、打勾 5 个（失败 1 个：a1b2c3d4 err…）", "Unchecked 2, checked 5 (failed 1: a1b2c3d4 err…)"],
+    ["无需执行", "Nothing to run"],
+    ["自动", "Auto"],
+    ["仅挂载", "Mount only"],
+    ["GitHub 仓库", "GitHub repository"],
+    ["model_limits 无匹配的额度池行", "model_limits: no matching credits pool row"],
+    ["WARN: [server] /v1/models: CN 模型目录拉取失败（5m0s 内不再重试，先沿用上次成功快照）: dial timeout", "WARN: [server] /v1/models: CN model catalog fetch failed (no retry for 5m0s, reusing last successful snapshot): dial timeout"],
+    ["retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次", "retry: model=foo acct=uid123 upstream 11133 model_param_invalid (suspected transient), retrying same account once after 2s"]
+];
+for (const [zh, want] of exact) {
+  const got = trEngine.translateText(zh);
+  if (got !== want) {
+    throw new Error('exact mismatch: "' + zh + '" => "' + got + '", want "' + want + '"');
+  }
+}
+
+console.log("UPSTREAM_20261219_OK");
+`
+	tmp, err := os.CreateTemp("", "en_up20261219_test_*.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(script); err != nil {
+		t.Fatal(err)
+	}
+	_ = tmp.Close()
+
+	out, err := exec.Command(node, tmp.Name()).CombinedOutput()
+	if err != nil {
+		t.Fatalf("en.js upstream-20261219 test failed:\n%s", out)
+	}
+}

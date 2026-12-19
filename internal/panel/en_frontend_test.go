@@ -2725,7 +2725,13 @@ const testCases = [
   "GitHub 仓库",
   "model_limits 无匹配的额度池行",
   "WARN: [server] /v1/models: CN 模型目录拉取失败（5m0s 内不再重试，先沿用上次成功快照）: dial timeout",
-  "retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次"
+  "retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次",
+  // toolonly + upstream-health log shapes (surfaced by full-corpus log audit)
+  "[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 正文只有 81B 就收尾（末条是工具结果）→ 试续一次，只采纳工具调用",
+  "[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 续写段拿到工具调用 → 采纳",
+  "WARN: [toolonly] acct=t80194942@gmail.com(fa351ba0) seg=2 续写请求失败（status=503 err=boom）→ 按原样收尾",
+  "[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 续写段没有工具调用 → 丢弃，按原样收尾",
+  "WARN: [server] upstream degraded: 最近 5m0s 内 10 条 chat 请求，TTFB>=8s 占 0%（最慢 1.6s），5xx 占 30%——上游整体劣化，请检查 provider 状态或调大客户端超时"
 ];
 
 for (const s of testCases) {
@@ -2762,7 +2768,10 @@ const exact = [
     ["GitHub 仓库", "GitHub repository"],
     ["model_limits 无匹配的额度池行", "model_limits: no matching credits pool row"],
     ["WARN: [server] /v1/models: CN 模型目录拉取失败（5m0s 内不再重试，先沿用上次成功快照）: dial timeout", "WARN: [server] /v1/models: CN model catalog fetch failed (no retry for 5m0s, reusing last successful snapshot): dial timeout"],
-    ["retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次", "retry: model=foo acct=uid123 upstream 11133 model_param_invalid (suspected transient), retrying same account once after 2s"]
+    ["retry: model=foo acct=uid123 upstream 11133 model_param_invalid（疑似偶发），2s 后同号重试一次", "retry: model=foo acct=uid123 upstream 11133 model_param_invalid (suspected transient), retrying same account once after 2s"],
+  ["[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 正文只有 81B 就收尾（末条是工具结果）→ 试续一次，只采纳工具调用", "[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 body only 81B before ending (last item is a tool result) → one continuation try, keeping tool calls only"],
+  ["[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 续写段拿到工具调用 → 采纳", "[toolonly] acct=t80194942@gmail.com(fa351ba0) model=deepseek-v4.1-flash seg=1 continuation got tool calls → accepted"],
+  ["WARN: [server] upstream degraded: 最近 5m0s 内 10 条 chat 请求，TTFB>=8s 占 0%（最慢 1.6s），5xx 占 30%——上游整体劣化，请检查 provider 状态或调大客户端超时", "WARN: [server] upstream degraded: 10 chat requests in the last 5m0s, 0% with TTFB>=8s (slowest 1.6s), 30% 5xx — upstream overall degraded; check provider status or raise the client timeout"]
 ];
 for (const [zh, want] of exact) {
   const got = trEngine.translateText(zh);

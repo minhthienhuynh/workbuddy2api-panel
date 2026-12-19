@@ -2329,6 +2329,12 @@
     "暂无用量数据。": "No usage data yet.",
     "暂无速率样本（只有流式且能测到首帧→末帧的请求才计入）。": "No rate samples yet (only streaming requests with a measured first-frame to last-frame span count).",
     "model_limits 无匹配的额度池行": "model_limits: no matching credits pool row",
+    // toolonly continuation-drop reasons (toolonly.go)
+    "续写段报错或含非法帧": "continuation errored or contained illegal frames",
+    "续写段没有工具调用": "continuation has no tool calls",
+    "续写段未正常收尾（finish=": "continuation did not end cleanly (finish=",
+    "续写段的工具调用不完整": "continuation tool calls incomplete",
+    "续写段要重发上一次的调用（": "continuation would re-send the previous call (",
   };
 
   const REGEX_RULES = [
@@ -2984,6 +2990,11 @@
     [/^已去勾 (\d+) 个、打勾 (\d+) 个$/, "Unchecked $1, checked $2"],
     [/^(WARN: )?\[server\] \/v1\/models: CN 模型目录拉取失败（(.+) 内不再重试，先沿用上次成功快照）: (.*)$/, function(_, warn, cd, err) { return (warn || "") + "[server] /v1/models: CN model catalog fetch failed (no retry for " + cd + ", reusing last successful snapshot): " + translateText(err); }],
     [/^retry: model=(\S+) acct=(\S+) upstream 11133 model_param_invalid（疑似偶发），(.+) 后同号重试一次$/, function(_, model, acct, wait) { return "retry: model=" + model + " acct=" + acct + " upstream 11133 model_param_invalid (suspected transient), retrying same account once after " + wait; }],
+    [/^(\[toolonly\] acct=\S+ model=\S+ seg=\d+) 正文只有 (\d+)B 就收尾（末条是工具结果）→ 试续一次，只采纳工具调用$/, "$1 body only $2B before ending (last item is a tool result) → one continuation try, keeping tool calls only"],
+    [/^(\[toolonly\] acct=\S+ model=\S+ seg=\d+) 续写段拿到工具调用 → 采纳$/, "$1 continuation got tool calls → accepted"],
+    [/^(WARN: \[toolonly\] acct=\S+ seg=\d+) 续写请求失败（status=(\d+) err=(.*)）→ 按原样收尾$/, function(_, pre, status, err) { return pre + " continuation request failed (status=" + status + " err=" + translateText(err) + ") → keeping original ending"; }],
+    [/^(\[toolonly\] acct=\S+ model=\S+ seg=\d+) (.+) → 丢弃，按原样收尾$/, function(_, pre, reason) { return pre + " " + translateText(reason) + " → dropped, keeping original ending"; }],
+    [/^(WARN: )?\[server\] upstream degraded: 最近 (\S+) 内 (\d+) 条 chat 请求，TTFB>=(\S+) 占 (\d+)%（最慢 (\S+)），5xx 占 (\d+)%——上游整体劣化，请检查 provider 状态或调大客户端超时$/, function(_, warn, win, total, slow, slowPct, worst, failPct) { return (warn || "") + "[server] upstream degraded: " + total + " chat requests in the last " + win + ", " + slowPct + "% with TTFB>=" + slow + " (slowest " + worst + "), " + failPct + "% 5xx — upstream overall degraded; check provider status or raise the client timeout"; }],
     [/^(\d{2}:\d{2}:\d{2})\s+(.+)$/, function(_, ts, rest) { return ts + " " + translateText(rest); }],
   ];
 

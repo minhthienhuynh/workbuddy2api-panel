@@ -2531,9 +2531,32 @@
     "部分限流": "Partial Rate Limit",
     "部分Rate Limited": "Partial Rate Limit",
     "锁定账号": "Locked Accounts",
+    "工具调用被剪断（参数不完整）": "Tool Call Truncated (Incomplete Arguments)",
+    "device_token_sdk_dir 未配置": "device_token_sdk_dir not configured",
+    "device_token_sdk_dir 不是目录": "device_token_sdk_dir is not a directory",
+    "SDK 目录缺少 index.cjs 与 build/Release/turing_sdk.node": "SDK directory missing index.cjs and build/Release/turing_sdk.node",
+    "辅助脚本没有输出令牌 JSON": "Helper script produced no token JSON",
+    "device_token_node 是目录": "device_token_node is a directory",
+    "device_token_node 是 Windows .exe，但本机找不到 wine64 / wine": "device_token_node is a Windows .exe, but wine64 / wine was not found on this host",
   };
 
   const REGEX_RULES = [
+  // ── Upstream v2026.12.27.2326 batch (device token + truncated tool calls) ──
+    [/^((?:\d{4}\/\d{2}\/\d{2}\s+)?(?:\d{2}:\d{2}:\d{2}\s+)?)WARN: \[server\] stream acct=(.+?) model=(.+?): 工具调用参数不完整（finish="([^"]+)" 调用=(.+?)，客户端拿到的 JSON 解析不了，回合未执行）$/, function(_, ts, acct, model, fin, call) { return ts + "WARN: [server] stream acct=" + acct + " model=" + model + ": Incomplete tool call arguments (finish=\"" + fin + "\", call=" + call + "; client cannot parse the JSON, turn was not executed)"; }],
+    [/^((?:\d{4}\/\d{2}\/\d{2}\s+)?(?:\d{2}:\d{2}:\d{2}\s+)?)WARN: \[server\] stream acct=(.+?) model=(.+?): 工具调用流在末帧 usage 前结束（finish="([^"]+)"，客户端拿到的参数可能半截）$/, function(_, ts, acct, model, fin) { return ts + "WARN: [server] stream acct=" + acct + " model=" + model + ": Tool call stream ended before final usage frame (finish=\"" + fin + "\", client may have received truncated arguments)"; }],
+    [/^((?:\d{4}\/\d{2}\/\d{2}\s+)?(?:\d{2}:\d{2}:\d{2}\s+)?)\[设备令牌\] 内置 SDK 供给器失败（(.+?) 后重试）: (.+)$/, function(_, ts, retry, err) { return ts + "[Device token] Built-in SDK feeder failed (retry in " + retry + "): " + translateText(err); }],
+    [/^((?:\d{4}\/\d{2}\/\d{2}\s+)?(?:\d{2}:\d{2}:\d{2}\s+)?)\[设备令牌\] 内置 SDK 供给器已生成令牌（长度 (\d+)，(.+?) 后刷新）$/, function(_, ts, len, interval) { return ts + "[Device token] Built-in SDK feeder generated token (length " + len + ", refresh in " + interval + ")"; }],
+    [/^SDK 目录不可用: (.+)$/, function(_, e) { return "SDK directory unavailable: " + translateText(e); }],
+    [/^创建临时目录失败: (.+)$/, function(_, e) { return "Failed to create temp directory: " + translateText(e); }],
+    [/^写辅助脚本失败: (.+)$/, function(_, e) { return "Failed to write helper script: " + translateText(e); }],
+    [/^解析 SDK 目录绝对路径失败: (.+)$/, function(_, e) { return "Failed to resolve SDK directory absolute path: " + translateText(e); }],
+    [/^创建输出文件失败: (.+)$/, function(_, e) { return "Failed to create output file: " + translateText(e); }],
+    [/^创建错误输出文件失败: (.+)$/, function(_, e) { return "Failed to create error output file: " + translateText(e); }],
+    [/^Turing SDK 报错: (.+)$/, function(_, e) { return "Turing SDK error: " + translateText(e); }],
+    [/^Turing SDK 返回非法令牌: (.+)$/, function(_, e) { return "Turing SDK returned an invalid token: " + translateText(e); }],
+    [/^辅助脚本输出不是合法 JSON: (.+)$/, function(_, e) { return "Helper script output is not valid JSON: " + translateText(e); }],
+    [/^device_token_node 不可用: (.+)$/, function(_, e) { return "device_token_node unusable: " + translateText(e); }],
+    [/^找不到可执行文件 "([^"]+)"（可配置 upstream\.device_token_node）: (.+)$/, function(_, exe, e) { return "Executable not found \"" + exe + "\" (configure upstream.device_token_node): " + translateText(e); }],
   // ── Update channel / probe (config · issue #198) — v2026.12.13 ──
     [/^资产下载：通 · (\d+)ms · (.+)$/, "Assets download: OK · $1ms · $2"],
     [/^Release 元数据：通 · (\d+)ms · (.+)$/, "Release metadata: OK · $1ms · $2"],

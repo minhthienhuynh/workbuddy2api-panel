@@ -3883,3 +3883,110 @@ console.log("CACHE_STAT_INSUFFICIENT_OK");
 		t.Fatalf("en.js cache-stat-insufficient test failed:\n%s", out)
 	}
 }
+
+func TestEnJSDeviceTokenAndTruncatedCalls20261227(t *testing.T) {
+
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available; skipping Node test")
+	}
+	script := `
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync('en.js', 'utf8');
+const sandbox = {
+  window: {},
+  document: {
+    documentElement: { lang: 'zh-CN' },
+    title: 'WorkBuddy2API',
+    body: { childNodes: [] },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  }
+};
+vm.createContext(sandbox);
+vm.runInContext(src, sandbox);
+
+const trEngine = sandbox.window.__WB_EN__;
+if (!trEngine) throw new Error('window.__WB_EN__ is not defined');
+const reChinese = /[\u4e00-\u9fa5]/;
+
+const testCases = [
+  "成功",
+  "流错误",
+  "中断",
+  "429 限流",
+  "错误",
+  "503 错误",
+  "502 错误",
+  "错误 错误",
+  "正文截断（finish=length）",
+  "工具调用被剪断（无 usage）",
+  "工具调用被剪断（参数不完整）",
+  "WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: 工具调用参数不完整（finish=\"tool_calls\" 调用=exec_command，客户端拿到的 JSON 解析不了，回合未执行）",
+  "23:41:10 WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: 工具调用参数不完整（finish=\"tool_calls\" 调用=exec_command，客户端拿到的 JSON 解析不了，回合未执行）",
+  "WARN: [server] stream acct=user(00000002) model=hy4.1-flash: 工具调用流在末帧 usage 前结束（finish=\"tool_calls\"，客户端拿到的参数可能半截）",
+  "[设备令牌] 内置 SDK 供给器失败（1m0s 后重试）: device_token_sdk_dir 未配置",
+  "23:41:10 [设备令牌] 内置 SDK 供给器失败（1m0s 后重试）: SDK 目录不可用: open /opt/sdk: no such file or directory",
+  "[设备令牌] 内置 SDK 供给器已生成令牌（长度 1280，4m0s 后刷新）",
+  "23:41:10 [设备令牌] 内置 SDK 供给器已生成令牌（长度 1280，4m0s 后刷新）",
+  "device_token_sdk_dir 未配置",
+  "SDK 目录不可用: open /opt/sdk: no such file or directory",
+  "device_token_sdk_dir 不是目录",
+  "SDK 目录缺少 index.cjs 与 build/Release/turing_sdk.node",
+  "创建临时目录失败: permission denied",
+  "写辅助脚本失败: permission denied",
+  "解析 SDK 目录绝对路径失败: bad path",
+  "创建输出文件失败: permission denied",
+  "创建错误输出文件失败: permission denied",
+  "Turing SDK 报错: boom",
+  "Turing SDK 返回非法令牌: too short",
+  "辅助脚本输出不是合法 JSON: unexpected token",
+  "辅助脚本没有输出令牌 JSON",
+  "device_token_node 不可用: not found",
+  "device_token_node 是目录",
+  "找不到可执行文件 \"/opt/node.exe\"（可配置 upstream.device_token_node）: exec format error",
+  "device_token_node 是 Windows .exe，但本机找不到 wine64 / wine",
+];
+for (const s of testCases) {
+  const tr = trEngine.translateText(s);
+  if (reChinese.test(tr)) {
+    throw new Error('Untranslated Chinese in: "' + s + '" => "' + tr + '"');
+  }
+}
+
+const exact = [
+  ["工具调用被剪断（参数不完整）", "Tool Call Truncated (Incomplete Arguments)"],
+  ["WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: 工具调用参数不完整（finish=\"tool_calls\" 调用=exec_command，客户端拿到的 JSON 解析不了，回合未执行）", "WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: Incomplete tool call arguments (finish=\"tool_calls\", call=exec_command; client cannot parse the JSON, turn was not executed)"],
+  ["23:41:10 WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: 工具调用参数不完整（finish=\"tool_calls\" 调用=exec_command，客户端拿到的 JSON 解析不了，回合未执行）", "23:41:10 WARN: [server] stream acct=user(00000002) model=deepseek-v4.1-flash: Incomplete tool call arguments (finish=\"tool_calls\", call=exec_command; client cannot parse the JSON, turn was not executed)"],
+  ["WARN: [server] stream acct=user(00000002) model=hy4.1-flash: 工具调用流在末帧 usage 前结束（finish=\"tool_calls\"，客户端拿到的参数可能半截）", "WARN: [server] stream acct=user(00000002) model=hy4.1-flash: Tool call stream ended before final usage frame (finish=\"tool_calls\", client may have received truncated arguments)"],
+  ["[设备令牌] 内置 SDK 供给器失败（1m0s 后重试）: device_token_sdk_dir 未配置", "[Device token] Built-in SDK feeder failed (retry in 1m0s): device_token_sdk_dir not configured"],
+  ["23:41:10 [设备令牌] 内置 SDK 供给器失败（1m0s 后重试）: SDK 目录不可用: open /opt/sdk: no such file or directory", "23:41:10 [Device token] Built-in SDK feeder failed (retry in 1m0s): SDK directory unavailable: open /opt/sdk: no such file or directory"],
+  ["[设备令牌] 内置 SDK 供给器已生成令牌（长度 1280，4m0s 后刷新）", "[Device token] Built-in SDK feeder generated token (length 1280, refresh in 4m0s)"],
+  ["找不到可执行文件 \"/opt/node.exe\"（可配置 upstream.device_token_node）: exec format error", "Executable not found \"/opt/node.exe\" (configure upstream.device_token_node): exec format error"],
+];
+for (const [zh, want] of exact) {
+  const got = trEngine.translateText(zh);
+  if (got !== want) {
+    throw new Error('exact mismatch "' + zh + '" => "' + got + '", want "' + want + '"');
+  }
+}
+
+console.log("DEVICE_TOKEN_TRUNCATED_OK");
+`
+	tmp, err := os.CreateTemp("", "en_device_token_batch_test_*.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(script); err != nil {
+		t.Fatal(err)
+	}
+	_ = tmp.Close()
+
+	out, err := exec.Command(node, tmp.Name()).CombinedOutput()
+	if err != nil {
+		t.Fatalf("en.js device-token-batch test failed:\n%s", out)
+	}
+}

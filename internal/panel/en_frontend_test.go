@@ -3990,3 +3990,158 @@ console.log("DEVICE_TOKEN_TRUNCATED_OK");
 		t.Fatalf("en.js device-token-batch test failed:\n%s", out)
 	}
 }
+
+func TestEnJSUpstream20261228(t *testing.T) {
+
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available; skipping Node test")
+	}
+	script := `
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync('en.js', 'utf8');
+const sandbox = {
+  window: {},
+  document: {
+    documentElement: { lang: 'zh-CN' },
+    title: 'WorkBuddy2API',
+    body: { childNodes: [] },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  }
+};
+vm.createContext(sandbox);
+vm.runInContext(src, sandbox);
+
+const trEngine = sandbox.window.__WB_EN__;
+if (!trEngine) throw new Error('window.__WB_EN__ is not defined');
+const reChinese = /[\u4e00-\u9fa5]/;
+
+const testCases = [
+  "出站客户端平台（实验）",
+  "Windows（默认，5.13.x 桌面端）",
+  "Linux（实验，CN 5.11.8 / CLI 2.176.0）",
+  "按官方 Linux 桌面端身份出站（仅 CN 号）：X-Client-Platform: linux、X-Device-Token-Error 报 SDK 平台不支持原文、不发设备令牌；国际版保持 Windows。需重启",
+  "设备令牌长度上限",
+  "X-Device-Token 字节上限，默认 64KiB。真机 5.13.x 令牌实测可达 22–30KB（随软件清单增长），旧 4096 上限会误拒真令牌（issue #441）。仅校验门槛、不预分配内存；保存即热生效。",
+  "设备令牌文件 / 按号目录",
+  "留空 = 不用文件供给",
+  "单文件或按号目录（<dir>/<uid>.txt），5 秒热读缓存；清空 = 取消文件供给。",
+  "内置供给器 SDK 目录",
+  "留空 = 不启用内置供给器",
+  "官方 native/turing-sdk 目录；非空则进程每 4 分钟拉起生成令牌写入内存槽位。本仓不下载 / 分发 SDK / Node / Wine。",
+  "供给器 Node / Electron",
+  "留空 = PATH 里的 node",
+  "WorkBuddy-app.exe / node.exe / node；非 Windows 上指向 .exe 时自动经 wine64/wine 执行。",
+  "国际版也发 X-Device-Token",
+  "默认只发 CN 号；国际版共用同一设备令牌会让多号被上游关联成同一设备，需要时才开。",
+  "仅今日（1 天）",
+  "今日起 7 天（默认）",
+  "第二层「快过期积分优先」的窗口：只有窗口内有到期批次的账号参与；按今日剩余日均额度和距最早到期时间取较高倍率（1.5~20 倍）",
+  "窗口内的到期批次参与第一层硬路由，并决定面板「N天内合计」；保存即热生效",
+  "硬路由最低到期总额（积分）",
+  "窗口内到期总额 S 达到此值才进入硬路由；选中后锁定到窗口内剩余 0 分才换号。0 = 不设门槛",
+  "硬路由绕过会话粘性",
+  "关闭（默认）：旧会话保持粘性，硬路由只优先新会话/无粘性请求，保护前缀缓存。开启：所有请求都切到硬路由目标直到窗口内到期积分烧完。",
+  "硬路由按窗口内每批「剩余积分 ÷ 距今天数」之和排序，选中后锁定到窗口内到期积分为 0 或目标不可用才换下一个；期间允许烧穿保留积分/积分保底/媒体保留线，禁用、暂停、冷却、模型规则、在途上限、当日积分预算仍生效；保存即热生效。",
+  "24h 官网成本",
+  "近 24 小时按 DeepSeek 官网价折算的等效成本（峰谷/周末/节假日同 dsh 口径）",
+  "官网等效成本",
+  "按 DeepSeek 官网价折算（峰谷/周末/节假日口径同 dsh）；未命中官价表的模型显示 —",
+  "该模型不在 DeepSeek 官价表内，不折算",
+  "100 积分 ≈ 官网价",
+  "1 亿 Token ≈",
+  "按 DeepSeek 官网价折算",
+  "本窗口无积分 / token 数据",
+  "本窗口无 token 数据",
+  "按本窗口 token 构成",
+  "（国内版）",
+  "（国际版）",
+  "（国内版·停用）",
+  "（国际版·停用）",
+  "将导出各账号的 access_token 与 refresh_token 明文，确认继续？",
+  "余额不足",
+  "上行 今日 / 下行 本月",
+  "各账号低谷不在同一时刻，不可相加",
+  "各账号高峰不在同一时刻，不可相加",
+  "近 24h 按 DeepSeek 官网价折算：¥0.00",
+  "近 24h 按 DeepSeek 官网价折算：¥0.00 · 100 积分 ≈ ¥0.05",
+  "DeepSeek 官网价折算：本窗口等效 ¥10.60",
+  "DeepSeek 官网价折算：本窗口等效 ¥10.60 · 100 积分 ≈ ¥0.05",
+  "DeepSeek V4 Flash 官价 · 本窗口等效 ¥42.68",
+  "DeepSeek V4 Flash 官价 · 本窗口等效 ¥42.68 · 点击切模型",
+  "DeepSeek V4 Flash 官价 · 100 积分 ≈ ¥0.05",
+  "按本窗口 token 构成 · DeepSeek V4 Flash 官价",
+  "按本窗口 token 构成 · DeepSeek V4 Flash 官价 0.02/1/4 元/1M（峰×2）",
+  "点击切换 DeepSeek 参考模型：V4 Flash / V4 Pro",
+  "1 天内合计",
+  "7 天内合计",
+  "窗口只覆盖本月 12-23 起，本月值为该区间之和（下界）",
+  "Alice（国内版）",
+  "Alice（国际版）",
+  "Alice（国内版·停用）",
+  "Alice（国际版·停用）",
+  "minhthien2510@gmail.com · 余额不足",
+  "发",
+];
+for (const s of testCases) {
+  const tr = trEngine.translateText(s);
+  if (reChinese.test(tr)) {
+    throw new Error('Untranslated Chinese in: "' + s + '" => "' + tr + '"');
+  }
+}
+
+const exact = [
+  ["100 积分 ≈ 官网价", "100 credits ≈ official price"],
+  ["1 亿 Token ≈", "100M tokens ≈"],
+  ["24h 官网成本", "24h official cost"],
+  ["官网等效成本", "Official-price equivalent cost"],
+  ["发", "Send"],
+  ["1 天内合计", "1-day total"],
+  ["7 天内合计", "7-day total"],
+  ["Alice（国内版）", "Alice (CN realm)"],
+  ["Alice（国际版·停用）", "Alice (Global realm · disabled)"],
+  ["余额不足", "Insufficient credits"],
+  ["minhthien2510@gmail.com · 余额不足", "minhthien2510@gmail.com · Insufficient credits"],
+  ["窗口只覆盖本月 12-23 起，本月值为该区间之和（下界）", "Window covers only this month from 12-23; this month's value is the sum of that range (lower bound)"],
+  ["单文件或按号目录（<dir>/<uid>.txt），5 秒热读缓存；清空 = 取消文件供给。", "Single file or per-account directory (<dir>/<uid>.txt), 5s hot-read cache; clear = disable file feeder."],
+  ["按本窗口 token 构成 · DeepSeek V4 Flash 官价 0.02/1/4 元/1M（峰×2）", "Based on this window's token mix · DeepSeek V4 Flash official price 0.02/1/4 CNY/1M (peak ×2)"],
+  ["按本窗口 token 构成 · DeepSeek V4 Flash 官价", "Based on this window's token mix · DeepSeek V4 Flash official price"],
+  ["DeepSeek V4 Flash 官价 · 本窗口等效 ¥42.68", "DeepSeek V4 Flash official price · this window ≈ ¥42.68"],
+  ["DeepSeek V4 Flash 官价 · 本窗口等效 ¥42.68 · 点击切模型", "DeepSeek V4 Flash official price · this window ≈ ¥42.68 · click to switch model"],
+  ["DeepSeek V4 Flash 官价 · 100 积分 ≈ ¥0.05", "DeepSeek V4 Flash official price · 100 credits ≈ ¥0.05"],
+  ["近 24h 按 DeepSeek 官网价折算：¥0.00", "Last 24h at DeepSeek official price: ¥0.00"],
+  ["近 24h 按 DeepSeek 官网价折算：¥0.00 · 100 积分 ≈ ¥0.05", "Last 24h at DeepSeek official price: ¥0.00 · 100 credits ≈ ¥0.05"],
+  ["DeepSeek 官网价折算：本窗口等效 ¥10.60", "DeepSeek official-price conversion: this window ≈ ¥10.60"],
+  ["DeepSeek 官网价折算：本窗口等效 ¥10.60 · 100 积分 ≈ ¥0.05", "DeepSeek official-price conversion: this window ≈ ¥10.60 · 100 credits ≈ ¥0.05"],
+  ["点击切换 DeepSeek 参考模型：V4 Flash / V4 Pro", "Click to switch DeepSeek reference model: V4 Flash / V4 Pro"],
+  ["出站客户端平台（实验）", "Outbound client platform (experimental)"],
+  ["硬路由绕过会话粘性", "Hard routing bypasses session stickiness"],
+  ["留空 = PATH 里的 node", "Leave empty = node from PATH"],
+];
+for (const [zh, want] of exact) {
+  const got = trEngine.translateText(zh);
+  if (got !== want) {
+    throw new Error('exact mismatch "' + zh + '" => "' + got + '", want "' + want + '"');
+  }
+}
+
+console.log("UPSTREAM_20261228_OK");
+`
+	tmp, err := os.CreateTemp("", "en_upstream_20261228_test_*.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(script); err != nil {
+		t.Fatal(err)
+	}
+	_ = tmp.Close()
+
+	out, err := exec.Command(node, tmp.Name()).CombinedOutput()
+	if err != nil {
+		t.Fatalf("en.js upstream-20261228 test failed:\n%s", out)
+	}
+}

@@ -3,37 +3,39 @@
  * Playwright E2E Verification Script for WorkBuddy2API English Web Panel
  *
  * Usage:
- *   node scripts/verify_panel_playwright.mjs
- *   PANEL_URL="http://localhost:7863/panel/" node scripts/verify_panel_playwright.mjs
+ *   PANEL_URL="http://localhost:7863/panel/" PANEL_API_KEY="<panel api_key>" \
+ *     node scripts/verify_panel_playwright.mjs
+ *
+ * Both PANEL_URL and PANEL_API_KEY are required and must come from the
+ * environment. Never commit a panel key or a deployment-specific host here.
  */
 
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+const TARGET_URL = process.env.PANEL_URL;
+const API_KEY = process.env.PANEL_API_KEY;
+if (!TARGET_URL || !API_KEY) {
+  console.error('Missing required environment variables: PANEL_URL and PANEL_API_KEY.');
+  console.error('Example: PANEL_URL="http://localhost:7863/panel/" PANEL_API_KEY="<panel api_key>" node scripts/verify_panel_playwright.mjs');
+  process.exit(1);
+}
+
 let chromium;
 try {
   ({ chromium } = await import('playwright'));
-} catch {
-  try {
-    ({ chromium } = await import('/home/ubuntu/.npm/_npx/86170c4cd1c5da32/node_modules/playwright/index.mjs'));
-  } catch (err) {
-    console.error('Playwright module not found. Install playwright or execute with npx.');
-    process.exit(1);
-  }
+} catch (err) {
+  console.error('Playwright module not found. Install playwright first (npm i -D playwright).');
+  process.exit(1);
 }
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-const TARGET_URL = process.env.PANEL_URL || 'https://codebuddy2api-rbejke-129-150-60-238.sslip.io/panel/';
-const API_KEY = process.env.PANEL_API_KEY || 'cb2-4f056d9ba2af73b77eed3be7f1fd7942';
-
 // Detect system chromium / playwright binary
 const CHROMIUM_PATHS = [
   process.env.CHROMIUM_PATH,
-  '/home/ubuntu/.cache/ms-playwright/chromium-1255/chrome-linux-arm64/chrome',
-  '/home/ubuntu/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux-arm64/chrome-headless-shell',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser'
 ].filter(Boolean);
